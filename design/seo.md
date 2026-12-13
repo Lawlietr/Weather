@@ -14,7 +14,7 @@
 | sitemap.xml（zh 首页/map/信任頁/事件頁＋ja 信任頁；lastmod＝事件檔 mtime） | 同上 | ⚠️ **ja 的非信任頁刻意不進 sitemap**：ja 頁 canonical 指向 zh（見 §2），收錄它沒有意義。 |
 | canonical／OG（title/description/type/url/site_name/locale/image）／twitter card | `render_page()`（事件頁 og_type=article）、`map_page.build()`（/map/ 頁自帶一套，邏輯相同） | ja 頁的 OG 也指向 zh URL（與 canonical 一致）。 |
 | meta description 逐頁化 | `render_page(desc=…)`；事件頁傳 front matter `summary`，截到 `DESC_MAX`（155 字元）並轉義 | SERP 約在 155–160 字元截斷；過長只是被引擎改寫，截斷保證我們寫的內容上 SERP。 |
-| `<title>` 附站名後綴（首页不加） | `render_page()` 的 `title_tag`（`｜{site_name}`）；`map_title` 字串本身已帶站名 | h1 不帶後綴（`__TITLE__` 與 `__TITLE_TAG__` 兩個佔位，改模板別互換）。 |
+| `<title>` 附站名後綴（首頁不加） | `render_page()` 的 `title_tag`（`｜{site_name}`）；`map_title` 字串本身已帶站名 | h1 不帶後綴（`__TITLE__` 與 `__TITLE_TAG__` 兩個佔位，改模板別互換）。 |
 | robots 指令 max-snippet/max-image-preview | 各頁 `<meta name="robots">` | 允許引擎取最長摘要與大圖卡。 |
 | JSON-LD：首頁 WebSite＋Organization；事件頁 Article（headline/datePublished/dateModified/image/publisher）；/map/ WebPage | `home_jsonld()`／`event_jsonld()`／`map_page.build()` | datePublished 由 front matter `period` 首個完整日期推導，無 period 退回檔案 mtime；dateModified＝檔案 mtime（時效信號）。 |
 | llms.txt／llms-full.txt／站根 AGENTS.md／404 頁 agent 指引 | `build_llms_files()`／`agents_md_text()`／`build_misc_files()` | AI 爬蟲（GPTBot、ClaudeBot 等）取用層；2026/9 起既有。 |
@@ -41,7 +41,7 @@
 - 做法：ja 頁的 `page_url` 一律傳 zh 對應頁（`render_page()` 的 ja 註解、`map_page` 同步）。
   canonical 集中到 zh，避免 ja URL 與 zh URL 互相搶排名、稀釋連結權重。
 - **不加 hreflang**：hreflang 必須指向可索引頁；ja 頁非可索引（canonical 已集中），
-  標了會被引擎忽略，還可能发出矛盾信號。
+  標了會被引擎忽略，還可能發出矛盾信號。
 - ja 頁不進 sitemap（ja 信任頁例外：ja about/contact/privacy 是真 ja 內容、自 canonical，
   所以進 sitemap）。
 - **未來若正文真翻譯成日文**（未排入 TODO）：改法＝ja 頁改自 canonical，
@@ -70,7 +70,7 @@ Rules → Redirect Rules，對另外兩個 host 做 301 → `https://weather.avp
 ## 5. 驗證清單（部署後跑，對測試站或正式站皆可）
 
 ```bash
-BASE=https://weather.avpclub.eu.org        # 測试站换 weatesting.avpclub.eu.org
+BASE=https://weather.avpclub.eu.org        # 測試站換 weatesting.avpclub.eu.org
 curl -s $BASE/robots.txt | head -3                  # 應有 Sitemap: 行
 curl -s $BASE/sitemap.xml | grep -c '<url>'         # 應等於事件數＋4＋3（ja 信任頁）
 KEY=$(python3 -c "import json;print(json.load(open('build/indexnow.json'))['key'])")

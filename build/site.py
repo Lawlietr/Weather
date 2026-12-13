@@ -525,13 +525,13 @@ DESC_MAX = 155  # meta description 截斷上限（字元；SERP 約在 155–160
 def render_page(lang, title, ts, home_link, nav_html, content,
                 page_url=None, jsonld=None, og_type="website", root_base=None,
                 desc=None):
-    """page_url：本页的絕對 URL（SITE_BASE 前綴）；有值時才產出 meta description /
+    """page_url：本頁的絕對 URL（SITE_BASE 前綴）；有值時才產出 meta description /
     Open Graph / twitter card / canonical / robots directives / is-agentic site-type /
     JSON-LD（404 頁傳 None 不出）。
 
     ⚠️ **ja 頁的 page_url 一律傳 zh 對應頁的 URL（各語言共用同一個）→ canonical 集中到 zh**：
     本站內容不翻譯（事件正文與 CWA 資料全語言保留中文原文），ja 頁與 zh 頁是 near-duplicate，
-    canonical 让搜尋引擎只收 zh、不被自己搶排名。因此**不加 hreflang**（hreflang 指向非
+    canonical 讓搜尋引擎只收 zh、不被自己搶排名。因此**不加 hreflang**（hreflang 指向非
     indexable 頁會與 canonical 矛盾而被忽略）。ja 要進 SERP 的先決條件是正文真翻譯，屆時才改
     自 canonical＋互標 hreflang（design/seo.md 有步驟）。
 
