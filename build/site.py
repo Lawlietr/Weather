@@ -12,6 +12,7 @@
 import re
 import sys
 import json
+import html as html_mod
 import shutil
 import posixpath
 import datetime
@@ -404,7 +405,10 @@ PAGE_TMPL = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__TITLE__</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<title>__TITLE_TAG__</title>
 __SEO__
 <style>__CSS__</style>
 <script>/* 避免閃爍：先還原主題偏好再渲染 */(function(){var t=null;try{t=localStorage.getItem("wtf-theme")}catch(e){}if(t!=="light"&&t!=="dark")t="dark";document.documentElement.setAttribute("data-theme",t);})();</script>
@@ -515,24 +519,49 @@ def build_nav(lang, events, home_link, base, current_url, groups):
     return "".join(parts)
 
 
+DESC_MAX = 155  # meta description 截斷上限（字元；SERP 約在 155–160 截斷，design/seo.md）
+
+
 def render_page(lang, title, ts, home_link, nav_html, content,
-                page_url=None, jsonld=None, og_type="website", root_base=None):
+                page_url=None, jsonld=None, og_type="website", root_base=None,
+                desc=None):
     """page_url：本页的絕對 URL（SITE_BASE 前綴）；有值時才產出 meta description /
-    Open Graph / canonical / is-agentic site-type / JSON-LD（404 頁傳 None 不出）。
+    Open Graph / twitter card / canonical / robots directives / is-agentic site-type /
+    JSON-LD（404 頁傳 None 不出）。
+
+    ⚠️ **ja 頁的 page_url 一律傳 zh 對應頁的 URL（各語言共用同一個）→ canonical 集中到 zh**：
+    本站內容不翻譯（事件正文與 CWA 資料全語言保留中文原文），ja 頁與 zh 頁是 near-duplicate，
+    canonical 让搜尋引擎只收 zh、不被自己搶排名。因此**不加 hreflang**（hreflang 指向非
+    indexable 頁會與 canonical 矛盾而被忽略）。ja 要進 SERP 的先決條件是正文真翻譯，屆時才改
+    自 canonical＋互標 hreflang（design/seo.md 有步驟）。
 
     ⚠️ `home_link`/`base` 指向**目前語言**的根（zh＝網站根、ja＝/ja/）；站層產物
     （llms.txt、sitemap.xml、robots.txt）只存在於網站根，ja 樹需多上一層 → 由 `root_base`
     傳入（§12：ja 首頁與 ja 事件頁的 llms.txt/sitemap.xml 各 404）。未傳時退回 base（zh 正確）。
+
+    desc：自訂 meta description（事件頁傳事件 summary，由本函數截到 DESC_MAX）；未傳退回全站 meta_desc。
     """
     seo = []
+    # 屬性值要轉義：事件 name／summary 來自 front matter，可能含 " 或 &
+    title_att = html_mod.escape(title, quote=True)
     if page_url:
-        desc = t(lang, "meta_desc")
-        seo += [f'<meta name="description" content="{desc}">',
-                f'<meta property="og:title" content="{title}">',
-                f'<meta property="og:description" content="{desc}">',
+        d = (desc or t(lang, "meta_desc")).strip().replace("\n", " ")
+        if len(d) > DESC_MAX:
+            d = d[:DESC_MAX - 1].rstrip("，。；、,;：: 　") + "…"
+        d = html_mod.escape(d, quote=True)
+        seo += [f'<meta name="description" content="{d}">',
+                f'<meta property="og:title" content="{title_att}">',
+                f'<meta property="og:description" content="{d}">',
                 f'<meta property="og:type" content="{og_type}">',
                 f'<meta property="og:url" content="{page_url}">',
+                f'<meta property="og:site_name" content="{html_mod.escape(t(lang, "site_name"), quote=True)}">',
+                f'<meta property="og:locale" content="{t(lang, "og_locale")}">',
                 f'<meta property="og:image" content="{SITE_BASE}/assets/og.png">',
+                '<meta name="twitter:card" content="summary_large_image">',
+                f'<meta name="twitter:title" content="{title_att}">',
+                f'<meta name="twitter:description" content="{d}">',
+                # Google 建議的 robots 預設值（允許大圖卡與最長摘要）
+                '<meta name="robots" content="max-snippet:-1, max-image-preview:large, max-video-preview:-1">',
                 f'<link rel="canonical" href="{page_url}">',
                 '<meta name="is-agentic-site-type" content="content">']
         if jsonld is not None:
@@ -548,7 +577,11 @@ def render_page(lang, title, ts, home_link, nav_html, content,
               f'｜<a href="{rb}llms.txt">llms.txt</a>・<a href="{rb}sitemap.xml">sitemap.xml</a>'
               f'</p>')
     page = PAGE_TMPL
-    for k, v in (("__LANG__", lang), ("__TITLE__", title), ("__HOME_LINK__", home_link),
+    # ⚠️ 先換 __TITLE_TAG__（<title>，附站名後綴）再換 __TITLE__（h1／側欄用）。
+    # 兩者不互吃（"__TITLE_TAG__" 不含 "__TITLE__" 子串），但順序寫死避免日後改錯。
+    title_tag = title if page_url == SITE_BASE + "/" else f"{title}｜{t(lang, 'site_name')}"
+    for k, v in (("__LANG__", lang), ("__TITLE_TAG__", title_tag), ("__TITLE__", title),
+                 ("__HOME_LINK__", home_link),
                  ("__UPDATED__", t(lang, "updated", ts=ts)),
                  ("__LANG_SWITCH__", lang_switch_html(lang, rb)),
                  ("__GITHUB__", github_icon_html(lang)), ("__NAV__", nav_html),
@@ -862,10 +895,10 @@ def home_jsonld():
     schema / Brand name 三項 check 一次解決）。"""
     return {"@context": "https://schema.org",
             "@graph": [
-                {"@type": "WebSite", "name": t(DEFAULT_LANG, "site_title"),
+                {"@type": "WebSite", "name": t(DEFAULT_LANG, "site_name"),
                  "url": SITE_BASE + "/", "inLanguage": ["zh-Hant", "ja"],
                  "description": t(DEFAULT_LANG, "meta_desc")},
-                {"@type": "Organization", "name": t(DEFAULT_LANG, "site_title"),
+                {"@type": "Organization", "name": t(DEFAULT_LANG, "site_name"),
                  "url": SITE_BASE + "/", "sameAs": [GITHUB_URL],
                  "description": t(DEFAULT_LANG, "meta_desc"),
                  "contactPoint": {"@type": "ContactPoint", "contactType": "customer support",
@@ -875,9 +908,22 @@ def home_jsonld():
 
 
 def event_jsonld(e):
+    """事件頁 Article schema。datePublished 由 front matter period 的首個完整日期推導
+    （事件起始日；無 period 或未帶年份時退回檔案 mtime），dateModified 用檔案 mtime
+    （天氣事件屬強時效內容，Google 的 Article 日期信號看 dateModified）。"""
+    tz8 = datetime.timezone(datetime.timedelta(hours=8))
+    mod = datetime.datetime.fromtimestamp(e["mtime"], tz8).isoformat(timespec="seconds")
+    m = re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})", e.get("period") or "")
+    pub = (f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}" if m else mod[:10])
     return {"@context": "https://schema.org", "@type": "Article",
-            "name": e["name"], "url": SITE_BASE + "/" + "/".join(e["url"]),
-            "description": e["summary"], "inLanguage": "zh-Hant",
+            "headline": e["name"], "name": e["name"],
+            "url": SITE_BASE + "/" + "/".join(e["url"]),
+            "description": (e["summary"] or "")[:200],
+            "image": [SITE_BASE + "/assets/og.png"],
+            "datePublished": pub, "dateModified": mod,
+            "inLanguage": "zh-Hant",
+            "publisher": {"@type": "Organization", "name": t(DEFAULT_LANG, "site_name"),
+                          "url": SITE_BASE + "/"},
             "isPartOf": {"@type": "WebSite", "url": SITE_BASE + "/"}}
 
 
@@ -1013,6 +1059,31 @@ def build_misc_files(events, ts, groups):
         shutil.copy2(static_og, OUT / "assets" / "og.png")
     else:
         print("[warning] build/static/og.png 缺失——先跑 build/make_og_image.py（og:image 將 404）")
+
+    # --- IndexNow 金鑰檔（design/seo.md）---
+    # 金鑰不是秘密：IndexNow 協定就是把 key 公開在 https://<host>/<key>.txt，供服務驗證 ping 者
+    # 對該域的擁有權；URL 本身全是公開頁。key 存 build/indexnow.json（commit、兩機共用同一把，
+    # 不得在 build 中自行生成——兩機金鑰漂移會讓驗證檔與 ping 對不上）。
+    key_file = Path(__file__).resolve().parent / "indexnow.json"
+    if key_file.exists():
+        try:
+            ikey = json.loads(key_file.read_text(encoding="utf-8"))["key"]
+            (OUT / f"{ikey}.txt").write_text(ikey + "\n", encoding="utf-8")
+        except Exception as exc:
+            print(f"[warning] indexnow.json 讀取失敗（{exc}）——跳過金鑰檔與部署後 ping")
+    else:
+        print("[warning] build/indexnow.json 不存在——IndexNow 金鑰檔與 ping 都會跳過")
+
+    # --- 搜尋引擎站長驗證檔（design/seo.md）---
+    # 放進 build/seo_root/ 的驗證檔（Google/Bing/Yandex 發的 HTML 檔）會被原樣複製到網站根。
+    # 只收白名單前綴，避免誤放任意檔案上公開站（金鑰、備份等）。不支援 HTML <meta> 驗證：
+    # 本站多頁多語，用檔案驗證（一次、站根、不碰模板）最穩。
+    seo_root = Path(__file__).resolve().parent / "seo_root"
+    if seo_root.is_dir():
+        for p in seo_root.iterdir():
+            if p.is_file() and p.name.startswith(("google", "yandex", "BingSiteAuth")):
+                shutil.copy2(p, OUT / p.name)
+                print(f"驗證檔已進站根：{p.name}")
 
 
 def build_llms_files(events, ts, cwa_ctx):
@@ -1150,6 +1221,7 @@ def main():
                                build_event_page(lang, e, ts, depth, md_index),
                                page_url=SITE_BASE + "/" + "/".join(e["url"]),
                                jsonld=event_jsonld(e), og_type="article",
+                               desc=e["summary"],
                                root_base=root_base)
             out_path = outdir.joinpath(*e["rel"])
             out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1212,7 +1284,7 @@ def main():
                     dest = OUT / "assets" / p.relative_to(static)
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(p, dest)
-            map_page.build(OUT, fc, events)
+            map_page.build(OUT, fc, events, site_base=SITE_BASE)
         except Exception as e:
             print(f"[warning] /map/ 頁產出失敗（{e}）— 不中斷 build")
     else:

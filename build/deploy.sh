@@ -118,6 +118,10 @@ if [ "$NO_CF" -ne 1 ]; then
   # 目前 git 分支推断，DEV 開發期間跑部署會只產預覽 alias、自訂域名不更新
   # （2026/9/16 實測）。內容仍來自目前 checkout（DEV 內容上生產＝刻意行為，見 AGENTS.md Git 節）。
   npx -y wrangler@latest pages deploy public --project-name "$CF_PROJECT" --branch main
+  # --- IndexNow ping（design/seo.md）---
+  # 部署成功後立即把 sitemap 的 URL 清單推給 api.indexnow.org（Bing/Yandex/Seznam/Necn
+  # 直接收錄線；Google 也把它當作「發現訊號」）。best-effort：任何失敗都不能讓部署失敗。
+  python3 build/indexnow.py || echo "    [warning] IndexNow ping 失敗（不影響部署）"
 else
   echo
   echo "==> [2/4] 跳過 Cloudflare（--no-cf）"

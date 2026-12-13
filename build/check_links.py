@@ -42,7 +42,13 @@ def check(public: Path, show: int):
                 url = url.split("#", 1)[0].split("?", 1)[0]
                 if not url or url.startswith(SKIP_PREFIXES):
                     continue
-                target = (public / rel_dir / unquote(url)).resolve()
+                if url.startswith("/"):
+                    # 根絕對路徑（favicon 三件套這樣寫，design/seo.md §1）：CF Pages 上任何域名、
+                    # 任何深度的頁，根都是 "/" → 目標以 public/ 根對照。
+                    # ⚠️ GitHub Pages 鏡像（/Weather/ 子路徑）下會 404（只有圖標損）；鏡像 2026-11-07 起停推。
+                    target = (public / unquote(url.lstrip("/"))).resolve()
+                else:
+                    target = (public / rel_dir / unquote(url)).resolve()
                 if not (target.exists() or (target / "index.html").exists()):
                     rec = (str(html.relative_to(public)), raw)
                     if is_404:

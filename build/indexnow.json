@@ -1,0 +1,1 @@
+{"key": "1216f1424287a18ecae44506ac20c10d", "note": "IndexNow key, public by protocol (served as https://weather.avpclub.eu.org/<key>.txt by build/site.py). Not a secret: it only proves the pinger controls this host. Both machines must use this same key; never regenerate in build."}

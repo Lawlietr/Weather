@@ -261,11 +261,13 @@ def _noscript_html(lang, fc, root_prefix):
     return '<div class="map-noscript">' + "".join(parts) + "</div>"
 
 
-def build(OUT, fc, events, warnings=None):
+def build(OUT, fc, events, warnings=None, site_base=""):
     """產出 public/map/index.html（繁中）與 public/ja/map/index.html。
 
     fc：map.geo.json 內容（FeatureCollection）；events：load_events() 結果
     （提供「本 repo 該區域相關災情紀錄」連結）。
+    site_base：正式站絕對基底（site.py 傳 SITE_BASE）。空字串時跳過 SEO 區塊
+    （canonical 需要絕對 URL；網址單一真相源在 site.py，不在本檔寫死第二個）。
     """
     OUT = Path(OUT)
     for lang in LANGS:
@@ -488,12 +490,43 @@ def build(OUT, fc, events, warnings=None):
         # §2-7c：兜底陸地的 ring 從 `taiwan_geo.FALLBACK_LAND`（lon,lat）轉成 Leaflet 習慣的
         # [lat,lng]——座標順序只在此處定一次，不得在 JS 再維護一套。
         land_rings = json.dumps([[[lat, lon] for lon, lat in ring] for ring in FALLBACK_LAND])
+        # --- /map/ 頁 SEO（design/seo.md）---
+        # ⚠️ ja 地圖頁的 canonical 也指 zh /map/：內容不翻譯（告警文字與資料全為中文），
+        # ja 版只差介面 → near-duplicate，集中到 zh 免得自己搶自己；不加 hreflang（與
+        # site.py render_page 的 ja 慣例同一套，兩處不得漂移）。i18n 字串不含 " 或 &，不需轉義。
+        map_seo = ""
+        if site_base:
+            _desc = t(lang, "map_meta_desc")
+            _canon = site_base + "/map/"
+            map_seo = "\n".join([
+                f'<meta name="description" content="{_desc}">',
+                f'<meta property="og:title" content="{t(lang, "map_title")}">',
+                f'<meta property="og:description" content="{_desc}">',
+                '<meta property="og:type" content="website">',
+                f'<meta property="og:url" content="{_canon}">',
+                f'<meta property="og:site_name" content="{t(lang, "site_name")}">',
+                f'<meta property="og:locale" content="{t(lang, "og_locale")}">',
+                f'<meta property="og:image" content="{site_base}/assets/og.png">',
+                '<meta name="twitter:card" content="summary_large_image">',
+                '<meta name="robots" content="max-snippet:-1, max-image-preview:large, max-video-preview:-1">',
+                f'<link rel="canonical" href="{_canon}">',
+                '<script type="application/ld+json">' + json.dumps(
+                    {"@context": "https://schema.org", "@type": "WebPage",
+                     "name": t(lang, "map_title"), "url": _canon, "description": _desc,
+                     "inLanguage": lang,
+                     "isPartOf": {"@type": "WebSite", "url": site_base + "/"}},
+                    ensure_ascii=False) + "</script>",
+            ])
         page = f"""<!DOCTYPE html>
 <html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <title>{t(lang, "map_title")}</title>
+{map_seo}
 <script>/* 避免閃爍：先還原主題偏好再渲染 */(function(){{var t=null;try{{t=localStorage.getItem("wtf-theme")}}catch(e){{}}if(t!=="light"&&t!=="dark")t="dark";document.documentElement.setAttribute("data-theme",t);}})();</script>
 <style>{MAP_CSS}</style>
 <link rel="stylesheet" href="{assets}leaflet/leaflet.css">

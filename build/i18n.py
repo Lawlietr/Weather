@@ -179,6 +179,11 @@ STRINGS = {
     "risk_report": "{name}（有效 {valid}）",
     # --- 站體 meta（SEO／agent） ---
     "meta_desc": "記錄台灣目前與歷史上發生的颱風、豪雨等天氣事件與各縣市災情的純靜態網站；氣象資料來源中央氣象署（CWA），%IV%自動 build，非即時。",
+    # 無 emoji 站名：用於 <title> 後綴、og:site_name、Organization/publisher schema
+    # （site_title 帶 emoji，不適合放進 schema 的 name）。
+    "site_name": "台灣天氣與災情總覽",
+    "og_locale": "zh_TW",
+    "map_meta_desc": "CWA 災防告警地圖：大雷雨、颱風強風、山區暴雨、巨浪告警的影響區域，加颱風軌跡與風圈、全台雨量站觀測；資料為 build 時快照，%IV%更新一次，非即時。",
     "footer_about": "關於本站",
     "footer_contact": "聯絡",
     "footer_privacy": "隱私",
@@ -435,6 +440,9 @@ AI agent 與自動化工具：請以 /llms.txt 讀取本站內容索引、/llms-
     "risk_report": "{name}（有効 {valid}）",
     # --- サイトメタ情報（SEO／エージェント） ---
     "meta_desc": "台湾で現在発生中・過去に発生した台風・大雨などの気象イベントと各地域の災害を記録する純静的サイト。気象データは中央気象局（CWA）から取得、%IV%に自動ビルド（リアルタイムではありません）。",
+    "site_name": "台湾の天気と災害情報",
+    "og_locale": "ja_JP",
+    "map_meta_desc": "台湾の気象警報マップ：大雨・台風強風・山地の大雨・高波警報の影響範囲、台風の進路と暴風域、全台の雨量観測点。データはビルド時のスナップショットで%IV%ごとに更新（リアルタイムではありません）。",
     "footer_about": "このサイトについて",
     "footer_contact": "連絡先",
     "footer_privacy": "プライバシー",

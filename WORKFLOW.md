@@ -170,6 +170,9 @@ grep -o 'risk-bar risk-[a-z]*' public/index.html | head -1
 python3 -c "import json,datetime;d=json.load(open('build/rss_candidates.json'));print(d['generated_at'],d['total'],'則,feeds ok',sum(1 for f in d['feeds'] if f['status']=='ok'),'/',len(d['feeds']))"
 # ⑦ 瀏覽器預覽（重點：風險狀態列、首頁 Hero、CWA 區塊、手機寬度、兩套主題、/ja/ 版）
 cd public && python3 -m http.server 8080
+# ⑧ SEO 信號抽查（只有部署後有意義：對測試站或正式站 curl；完整指令→ design/seo.md §5）。
+#    快速版：robots 有 Sitemap 行；sitemap <url> 數＝事件數＋4＋3；build/indexnow.json 的 key
+#    可在站根 /<key>.txt 拿到；事件頁 head 應含 title/description/og:site_name/twitter:card/dateModified。
 ```
 
 ## 4. 失敗處理

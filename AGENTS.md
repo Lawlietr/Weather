@@ -161,6 +161,7 @@
 | RSS 來源清單與抓取守則 | `build/rss_sources.json`（`usage_notes`） |
 | 兩台機器分工（開發機 `192.168.100.15`／部署機 `192.168.100.14`）、環境細節與缺口 | `design/dev-machine.md`＋`WORKFLOW.md` §0.1 |
 | 例行更新 / 新事件 / 零星災情範本 / 驗證 / 部署 / 排程 | `WORKFLOW.md`（零星災情範本 §2.3） |
+| SEO／搜尋收錄政策（canonical-ja、sitemap、IndexNow、驗證檔放哪） | `design/seo.md`（＋`build/site.py` 碼內註解） |
 | 排程重設／本地 cron 細節（每 2 小時、selfcheck、金鑰） | `LOCAL_CRON.md` |
 | 排程／部署改到 Cloudflare 的評估（**未實作**；Actions 停用原因與實測數據） | `design/cf-cron.md` |
 | Obscura 工具用法 | Skill `/root/.pi/agent/skills/obscura/SKILL.md` |
