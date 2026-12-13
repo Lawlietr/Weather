@@ -6,7 +6,7 @@
 > 最後更新：2026-11-07（部署面重組：只推 Cloudflare Pages、**刪除 `.github/workflows/build.yml`（Actions 完全不使用）**、**GitHub Pages 鏡像已徹底移除（不再推、`gh-pages` 分支已從三邊刪除、Pages 站已關）**；§6／§7 同步修正。暫存檔與 `/tmp` 殘留規則 → `LOCAL_CRON.md` §5.1、本檔 §8 第 8 條。詳細變更史見 git history）
 > 
 > **環境現況（2026-11-07）**：公開網站**只由 Cloudflare Pages 提供**（三個自訂域名）。GitHub Pages 鏡像已移除（`gh-pages` 分支已從 origin/github 刪除、Pages 站已關，→ `LOCAL_CRON.md` §四）、**GitHub Actions 完全不使用**（`.github/workflows/build.yml` 已刪除；Actions 分頁不應再有新 run）。
-> 金鑰（`CWA_API_KEY`、`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`）一律放本機 `~/.zshrc.secrets`（手動與 cron 共用同一來源）。
+> 金鑰（`CWA_API_KEY`、`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`）一律放**各機自己的** `~/.zshrc.secrets`（部署機的手動與 cron 共用同一來源；開發機另有自己那份）。
 > 三個 git remote（Forgejo／GitHub／Codeberg）的代碼與 markdown 仍同步推 `main`（→ §0.1），但那只是版本控制，**不產生網站**。
 
 ---
@@ -47,8 +47,8 @@ git checkout main && git merge DEV && git push origin main && git push github ma
 cd /root/opencode-stuffs/Weather && git checkout main && git pull --ff-only origin main
 ```
 
-- ⚠ `build/deploy-cron.sh` 與 `build/deploy.sh` **不做 `git pull`/`fetch`/`checkout`** → 只部署本機工作區 HEAD；**「已 push 到 remote」≠「已上線」**，部署機的 HEAD 才是生產內容。
-- ⚠ 判斷 `DEV` 狀態要看 `origin/DEV`（`git ls-remote`／`git fetch` 後），本機分支指標可能過時。
+- ⚠ `build/deploy-cron.sh` 與 `build/deploy.sh` **不做 `git pull`/`fetch`/`checkout`** → 只部署**腳本所在機器**的工作區 HEAD；**「已 push 到 remote」≠「已上線」**，部署機的 HEAD 才是生產內容。
+- ⚠ 判斷 `DEV` 狀態要看 `origin/DEV`（`git ls-remote`／`git fetch` 後），該機的分支指標可能過時。
 - ⚠ 不要在部署機 `git checkout DEV`（會把落後 main 的內容自動推上生產）；需暫時停 cron：`bash build/cron-disable.sh`，測完 `bash build/cron-enable.sh`。
 - ⚠ **開發機也不能有部署 cron**（鐵則 6）。2026-11-07 復查：開發機存在生效的 `0 */2 * * * … # weather-deploy-cron`（因其腳本找不到 node，當日十期 rc=127、從未真的部署），已 `bash build/cron-disable.sh` 關掉。接手時現查 `ssh 192.168.100.15 'crontab -l | grep weather-deploy-cron'`（應無輸出）——不得引用文件裡的舊快照。
 
@@ -213,8 +213,8 @@ cd public && python3 -m http.server 8080
    或改用本地 cron 備用（`build/cron-enable.sh`）。⚠️ 2026-10-31 更新：兩機的 `build/deploy.env` **已刪除**（開發機那份是失效 token、CF API 403／9109；部署機那份是 source 時用 `${VAR:?}` 中止腳本的模板）。金鑰一律取自 `~/.zshrc.secrets`，要兜底檔請 `cp build/deploy.env.example build/deploy.env && chmod 600`；兩機實戰可用的 CF/CWA 鍵都在 `~/.zshrc.secrets`（開發機那份對 CF `/accounts` 與 `wea-testing` 實測 HTTP 200）。別再拿 `deploy.env` 去部署（見 §6 測試站）。
 7. **「產生時間」時區陷阱**：`build/site.py` 必須保持
    `datetime.now(timezone(timedelta(hours=8)))`（固定 UTC+8）。若改回不帶時區的 `datetime.now()`，
-   本機（`Asia/Taipei`）build 時間正確，但任何非 UTC+8 的執行環境（例如 CI runner）會差好幾小時（2026/8/27 曾發生）。
-   現行只有本機 cron 與本機手動部署，兩者都是 `Asia/Taipei`，但仍不得拿掉固定 UTC+8 的寫法。
+   部署機（`Asia/Taipei`）build 時間正確，但任何非 UTC+8 的執行環境（例如 CI runner）會差好幾小時（2026/8/27 曾發生）。
+   現行只有部署機 cron 與部署機手動部署，兩者都是 `Asia/Taipei`，但仍不得拿掉固定 UTC+8 的寫法。
 
 ## 6. 部署
 
@@ -258,9 +258,9 @@ cd public && python3 -m http.server 8080
 
 ## 7. 排程與自動更新
 
-- **兩台機器**：開發＝`192.168.100.15`（`DEV`），部署＝`192.168.100.14`（本機、cron 每 2 小時）。開發機的 `DEV` 不會進生產；但 merge 回 `main` 後要到部署機 `git pull --ff-only origin main` 才會上線 → 見 §0.1。
+- **兩台機器**：開發＝`192.168.100.15`（`DEV`），部署＝`192.168.100.14`（hostname `hermes`，cron 每 2 小時）。開發機的 `DEV` 不會進生產；但 merge 回 `main` 後要到部署機 `git pull --ff-only origin main` 才會上線 → 見 §0.1。
 - **手動**：`MANUAL_UPDATE.md`（改 markdown → `./build/deploy.sh` → 上線）。⚠️ 在部署機的 **ssh 非互動式 shell** 裡改用 `bash build/deploy-cron.sh`（`deploy.sh` 在該環境拿不到 node 與金鑰，實測 rc=127）→ `MANUAL_UPDATE.md`「用 `deploy.sh` 的進階選項」下方的注意列。
-- **本地 cron（唯一自動通道，每 2 小時整點）**：本機或 Ubuntu LXC/VM 排 `build/deploy-cron.sh`（CWA 前置檢查 3 次重試、失敗中止、不推舊資料）。安裝/停用/自檢、金鑰（`build/deploy.env`）、日誌等細節見 `LOCAL_CRON.md`。2026-10-23 由每 2 小時提高為每小時（颱風期間加頻；`build/cron.txt` 行 `0 * * * *`），2026-10-24 薔琵遠離後**降回每 2 小時**（`0 */2 * * *`）。
+- **本地 cron（唯一自動通道，每 2 小時整點）**：部署機（現行＝Ubuntu LXC）排 `build/deploy-cron.sh`（CWA 前置檢查 3 次重試、失敗中止、不推舊資料）。安裝/停用/自檢、金鑰（`build/deploy.env`）、日誌等細節見 `LOCAL_CRON.md`。2026-10-23 由每 2 小時提高為每小時（颱風期間加頻；`build/cron.txt` 行 `0 * * * *`），2026-10-24 薔琵遠離後**降回每 2 小時**（`0 */2 * * *`）。
 - **GitHub Actions：完全不使用**（2026-11-07 刪除 `.github/workflows/build.yml`，repo 內已沒有任何 workflow 檔案）。先前的教訓：`schedule:` 於 2026-10-23 因排程不可靠停用（24 期只跑 10 期、間隔 185–424 分），同日改僅留手動 dispatch；同日進一步發現在 Actions 分頁每 2 小時出現的 `pages build and deployment` 其實是 **GitHub 為 branch 來源 Pages 內建的發布器**，由本地 cron 推 `gh-pages` 觸發（不讀我們的 workflow、不抓 CWA、不碰 Cloudflare），容易誤判成「Actions 上又有自動部署」。**現行做法：不再推 `gh-pages`（→ §6、`LOCAL_CRON.md` §四），所以 Actions 分頁不會再出現新 run。**日後若要重新引入自動觸發，首選是 CF Worker Cron 打一個手動觸發（**僅評估、未實作**，含變體 A/B/C 與待驗證項 → `design/cf-cron.md`）。自證目前狀態：
 
   ```bash
@@ -270,7 +270,7 @@ cd public && python3 -m http.server 8080
   ```
 - **更新 agent**：負責「查 CWA API/新聞 → 更新 markdown → build → push」。
   輸入就是本文件 §1～§3；agent 不需懂解析細節，照 check 清單驗收即可。
-- **地圖紅警層（CWA，2026/8/28 定案、2026/9/1 補 cbph API 實測；gazetteer（9/1）＋cbph→`build/map.geo.json`（9/2）＋`/map/` 骨架（9/2，DEV）均已完成；步驟 4 觀測層拆 3 小批（9/16 定案：4a 雨量站點層實作中、4b 颱風軌跡/風圈、4c 特報陸地紅區用**自託縣界 GeoJSON**——gazetteer 只有中心點座標、無邊界多邊形））**：全自動——build 時抓 CWA（**cbph 災防告警 polygon**（`cbph.cwa.gov.tw/api/`，免 key、官方座標、免 gazetteer；`build/cbph.py` 已掛 `site.py` 流水線，任何類型失敗只 warning、不中斷 build）＋特報/雨量站/氣旋）合成 `map.geo.json`（build 中間檔、gitignore）與 `/map/` 頁（`build/map_page.py`＋自託 Leaflet 1.9.4＋離線瓦片 `build/tiles.py`；瓦片來源 `tile.openstreetmap.de`——OSM 官方 server 對本機 IP 假 200 封鎖，見 `tiles.py` 頭註），掛在**現有每 2 小時排程**上，不新增排程/agent/金鑰；陸地特報紅區仍靠 gazetteer（`build/gazetteer.json`，存 repo）轉換文字。細節見 `design/map.md`；災情新聞點層（§2b）維持人工把關。
+- **地圖紅警層（CWA，2026/8/28 定案、2026/9/1 補 cbph API 實測；gazetteer（9/1）＋cbph→`build/map.geo.json`（9/2）＋`/map/` 骨架（9/2，DEV）均已完成；步驟 4 觀測層拆 3 小批（9/16 定案：4a 雨量站點層實作中、4b 颱風軌跡/風圈、4c 特報陸地紅區用**自託縣界 GeoJSON**——gazetteer 只有中心點座標、無邊界多邊形））**：全自動——build 時抓 CWA（**cbph 災防告警 polygon**（`cbph.cwa.gov.tw/api/`，免 key、官方座標、免 gazetteer；`build/cbph.py` 已掛 `site.py` 流水線，任何類型失敗只 warning、不中斷 build）＋特報/雨量站/氣旋）合成 `map.geo.json`（build 中間檔、gitignore）與 `/map/` 頁（`build/map_page.py`＋自託 Leaflet 1.9.4＋離線瓦片 `build/tiles.py`；瓦片來源 `tile.openstreetmap.de`——OSM 官方 server 對跑 build 那臺的 IP 假 200 封鎖，見 `tiles.py` 頭註），掛在**現有每 2 小時排程**上，不新增排程/agent/金鑰；陸地特報紅區仍靠 gazetteer（`build/gazetteer.json`，存 repo）轉換文字。細節見 `design/map.md`；災情新聞點層（§2b）維持人工把關。
 
 ---
 
@@ -281,14 +281,14 @@ cd public && python3 -m http.server 8080
 1. **開工前必查三處（按順序，找到就停）**：
    1. **repo 現有檔案**：`颱風/` `災情/` 裡的既有事件檔已含軌跡、警報時程、雨量——更新時**只補差異**，不重寫既有內容。
    2. **context-mode 知識庫**：`ctx_search`（前幾天的 API 結構、抓取結果都自動存了）；`ctx_stats` 可看存了什麼。
-   3. **`cwa_cache.json`**（gitignored 本機快取）：上一次 build 的 CWA 資料。
+   3. **`cwa_cache.json`**（gitignored、各機自己的快取）：上一次 build 的 CWA 資料。
 2. **只查會變的**：颱風位置/強度（每 3~6 小時才變）、當前警報狀態（`Warning_Content.js` 或 W-C0034-001 最後一報）、當日雨量。**不重查**：生成時間、歷史軌跡（已入檔）、API 結構（已入檔＋§5）、RSS 來源清單（`build/rss_sources.json`）。
-3. **同一資料一個 session 只查一次**：查到的 JSON 存 `/tmp/weather-scratch/`（見第 8 條），後續用本機檔案處理（python），不重複 curl/RSS 全量掃描。
+3. **同一資料一個 session 只查一次**：查到的 JSON 存 `/tmp/weather-scratch/`（見第 8 條），後續用存下的檔案處理（python），不重複 curl/RSS 全量掃描。
 4. **災情新聞用 `build/rss_candidates.json`**：build 已自動抓 RSS（候選清單：關鍵詞 flag 在前、48h 窗口、跨來源去重）；**不要**再手動 curl feed 或 web 搜尋逐家掃（除非候選清單過舊、不足，或無 active 事件需要補充）。手動 web 搜尋仍限一次，命中 0~2 條即停。
 5. **寫檔一次成型**：長內容分段寫或先存 `/tmp/weather-scratch/` 再 `cp`，避免 write 工具 output token 截斷重來（8/28 實測發生）。
 6. **完成定義**：git status 乾淨（或 diff 已確認）＋ build ＋ deploy ＋ 推 `origin` 與 `github`。deploy 之後不要再做「驗證」式查詢。
 7. **事件檔不得整檔覆寫（10/25 事故）**：改 `颱風/**`、`災情/**` 前先 `read` 現檔＋`git log --oneline -5 -- <該檔>`；只用 `edit` 附加／原地改，`write` 僅用於新建。commit 前自查上一版與現行的行數・不重複連結數（應只增不減），並用 `git show HEAD:"$f" | while IFS= read -r l; do grep -qF -- "$l" "$f" || echo "LOST: ${l:0:60}"; done` 確認零遺失。**發現行數/連結變少 → 不得 commit**，先用 `git show HEAD~1:"$f"` 還原舊內容再重新附加（参 `AGENTS.md`「事件檔防呆」）。
-8. **暫存檔只准寫 `/tmp/weather-scratch/`（2026-11-07 定案）**：舊版第 3、5 條只說「存 `/tmp`」，結果本機 `/tmp` 長期堆了 70+ 個來源不明的 `cwa_*.json`／`*.html`／`*.py`（8 MB），與部署殘留混在一起、無人能判斷能不能刪。現行規則：開工先 `mkdir -p /tmp/weather-scratch`，所有除錯用的 JSON／HTML／草稿一律寫在該目錄（檔名帶日期），**session 收尾前自行刪除**；沒清也由 `deploy-cron.sh` 的 `cleanup_tmp()` 掃超過 2 天未動的（→ `LOCAL_CRON.md` §5.1）。⚠️ 不要在 `/tmp` 頂層直接建檔（那層混了系統與工具檔案，清掃無法安全辨識）。
+8. **暫存檔只准寫 `/tmp/weather-scratch/`（2026-11-07 定案）**：舊版第 3、5 條只說「存 `/tmp`」，結果部署機 `/tmp` 長期堆了 70+ 個來源不明的 `cwa_*.json`／`*.html`／`*.py`（8 MB），與部署殘留混在一起、無人能判斷能不能刪。現行規則：開工先 `mkdir -p /tmp/weather-scratch`，所有除錯用的 JSON／HTML／草稿一律寫在該目錄（檔名帶日期），**session 收尾前自行刪除**；沒清也由 `deploy-cron.sh` 的 `cleanup_tmp()` 掃超過 2 天未動的（→ `LOCAL_CRON.md` §5.1）。⚠️ 不要在 `/tmp` 頂層直接建檔（那層混了系統與工具檔案，清掃無法安全辨識）。
 
 ## 附：快速指令參考
 
