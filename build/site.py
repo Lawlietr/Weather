@@ -877,6 +877,17 @@ def build_event_page(lang, ev, ts, depth, md_index=None):
 
 SITE_BASE = "https://weather.avpclub.eu.org"
 
+
+def event_seo_url(e):
+    """事件頁的 SEO 絕對 URL（canonical／og:url／sitemap／JSON-LD 用）。⚠️ **去掉 `.html`**：
+    Cloudflare Pages 會把 `*.html` 一律 308 到去擴展名的「乾淨 URL」（2026-12-13 測試站＋正式站
+    實測），Google 收錄的是去擴展名後的 200 URL；sitemap/canonical 寫 `.html` 等於列舉轉址 URL，
+    信號不穩、引擎會自己改寫。站內**內部連結**仍維持 `.html`（本機 `python -m http.server` 預覽與
+    check_links.py 都靠真實 `.html` 檔；CF 上點擊會先吃一次 308，瀏覽器透明處理）——兩套不得混用
+    （design/seo.md §1a）。ja 頁同规则：集中到 zh 的乾淨 URL。"""
+    parts = e["url"]
+    return SITE_BASE + "/" + "/".join(parts[:-1] + [re.sub(r"\.html$", "", parts[-1])])
+
 TRUST_PAGES = [
     ("about", "about", "AboutPage"),
     ("contact", "contact", "ContactPage"),
@@ -917,7 +928,7 @@ def event_jsonld(e):
     pub = (f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}" if m else mod[:10])
     return {"@context": "https://schema.org", "@type": "Article",
             "headline": e["name"], "name": e["name"],
-            "url": SITE_BASE + "/" + "/".join(e["url"]),
+            "url": event_seo_url(e),
             "description": (e["summary"] or "")[:200],
             "image": [SITE_BASE + "/assets/og.png"],
             "datePublished": pub, "dateModified": mod,
@@ -1043,7 +1054,7 @@ def build_misc_files(events, ts, groups):
         urls.append((SITE_BASE + "/" + slug + "/", d(now)))
         urls.append((SITE_BASE + "/ja/" + slug + "/", d(now)))
     for e in events:
-        urls.append((SITE_BASE + "/" + "/".join(e["url"]),
+        urls.append((event_seo_url(e),
                      d(datetime.datetime.fromtimestamp(e["mtime"], tz8))))
     xml = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
@@ -1219,7 +1230,7 @@ def main():
             page = render_page(lang, e["name"], ts, base + "index.html",
                                build_nav(lang, events, base + "index.html", base, "/".join(e["url"]), groups),
                                build_event_page(lang, e, ts, depth, md_index),
-                               page_url=SITE_BASE + "/" + "/".join(e["url"]),
+                               page_url=event_seo_url(e),
                                jsonld=event_jsonld(e), og_type="article",
                                desc=e["summary"],
                                root_base=root_base)

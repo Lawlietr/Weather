@@ -22,6 +22,18 @@
 | IndexNow：金鑰檔進站根＋部署後 ping | key 在 `build/indexnow.json`（commit、公開協定、兩機共用同一把，**不得在 build 中生成**）；金鑰檔由 `build_misc_files()` 複製到 `public/<key>.txt`；ping 由 `build/indexnow.py`（deploy.sh 於 CF 部署成功後呼叫，恒 exit 0） | Bing／Yandex／Seznam／Necn 即時收到 URL 清單；Google 宣告把 IndexNow 當「發現訊號」（不保證收錄）。Yandex 只对已驗證站生效。 |
 | 搜尋引擎驗證檔機制 | 把驗證檔放 `build/seo_root/`；`build_misc_files()` 只複製檔名前綴為 `google`／`yandex`／`BingSiteAuth` 的檔到站根 | 站長後台選「HTML 檔案驗證」→ 下載→丟進 `build/seo_root/`→commit。白名單是為了防誤傳金鑰/備份。 |
 
+## 1a. 定案：SEO URL 用「乾淨 URL」（去 `.html`），內部連結維持 `.html`
+
+- Cloudflare Pages 對所有 `*.html` URL 一律回 **308→去擴展名 URL**（2026-12-13 測試站與正式站
+  實測：`/events/…CHAMPI.html` → 308 → `/events/…CHAMPI` 才 200）。Google 實際收錄的是去擴展名
+  後的 200 URL。
+- 所以 canonical／og:url／sitemap／JSON-LD url 一律用去 `.html` 的 URL（`event_seo_url()`），
+  與最終 200 URL 完全一致； sitemap 列轉址 URL 會被引擎視為不穩定信號。
+- 站內**內部連結**（側欄/卡片/md 互連）維持 `.html` 真實檔名：本機 `python -m http.server` 預覽
+  與 `check_links.py` 都靠真實檔；CF 上點擊多吃一次 308（瀏覽器透明，只多一跳）。
+  ⚠️ 兩套不得混用；改任何一邊前先讀 `site.py` 的 `event_seo_url()` 檔註。
+- 驗證：`curl -sI <canonical URL>` 必須直接 200（不是 308）。
+
 ## 2. 定案：ja 頁不做 hreflang，canonical 集中到 zh
 
 - 本站**內容不翻譯**（AGENTS「i18n」條）：事件正文與 CWA 資料在 ja 樹也是中文原文，
