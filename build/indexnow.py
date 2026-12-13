@@ -39,7 +39,10 @@ def main():
         "host": HOST,
         "key": key,
         "keyLocation": f"https://{HOST}/{key}.txt",
-        "urlSet": urls,
+        # ⚠️ 欄位名是 **urlList**：indexnow.org 文件舊版寫 `urlSet`，但 api.indexnow.org 實測
+        # 只認 urlList（2026-12-13：urlSet → 400 "The urlList field is required"；urlList → 202）。
+        # 多帶 urlSet 无害（雨者皆帶也回 202），但不得只帶 urlSet。
+        "urlList": urls,
     }
     req = urllib.request.Request(
         "https://api.indexnow.org/indexnow",
